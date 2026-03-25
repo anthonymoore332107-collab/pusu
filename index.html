@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>作品集 | 极简巨幕黑金版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入高级感字体：Noto Serif SC (衬线体) 和 Inter (无衬线体) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #000000;
+            --text-color: #ffffff;
+            --accent-gold: #c5a059;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+
+        /* 弹窗打开时禁止底层滚动 */
+        body.modal-open { overflow: hidden; }
+
+        h1, h2, h3, .serif { font-family: 'Noto Serif SC', serif; }
+
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: var(--bg-color); }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+
+        .work-grid {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+
+        /* 首页作品块：高度占满屏幕 */
+        .work-item {
+            position: relative;
+            width: 100%;
+            height: 100vh; 
+            cursor: pointer;
+            overflow: hidden;
+            border-bottom: 1px solid #111;
+        }
+
+        .img-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: #050505;
+        }
+
+        .work-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: brightness(0.6);
+            transition: transform 2.5s cubic-bezier(0.16, 1, 0.3, 1), filter 1s ease;
+        }
+
+        /* 鼠标悬停效果：图片放大并变亮 */
+        .work-item:hover img {
+            transform: scale(1.08);
+            filter: brightness(1);
+        }
+
+        /* 文字遮罩层 */
+        .work-info-overlay {
+            position: absolute;
+            bottom: 12vh;
+            left: 5vw;
+            z-index: 10;
+            pointer-events: none;
+            text-shadow: 0 10px 30px rgba(0,0,0,0.8);
+        }
+
+        /* 详情弹窗动画 */
+        #project-modal {
+            transform: translateY(100%);
+            transition: transform 0.7s cubic-bezier(0.85, 0, 0.15, 1);
+            background-color: var(--bg-color);
+        }
+
+        #project-modal.active {
+            transform: translateY(0);
+        }
+
+        .ai-box {
+            background: #080808;
+            border: 1px solid #1a1a1a;
+            border-radius: 4px;
+            padding: 2rem;
+        }
+
+        /* 图片未加载时的骨架屏占位 */
+        .img-placeholder {
+            background: linear-gradient(90deg, #050505 25%, #111 50%, #050505 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 极简导航栏 -->
+    <nav class="fixed top-0 w-full z-40 py-10 px-[5vw] flex justify-between items-center mix-blend-difference">
+        <div class="text-2xl font-bold tracking-tighter uppercase italic text-white">LOGO.DESIGN</div>
+        <div class="flex gap-12 text-[10px] uppercase tracking-[0.4em] font-semibold text-white/70">
+            <a href="#works" class="hover:text-white transition-all">作品 (Works)</a>
+            <a href="#" class="hover:text-white transition-all">关于 (About)</a>
+            <a href="#" class="hover:text-white transition-all">联系 (Contact)</a>
+        </div>
+    </nav>
+
+    <!-- 主展示区：图片会在这里渲染 -->
+    <main id="works" class="work-grid"></main>
+
+    <!-- 详情弹窗 -->
+    <div id="project-modal" class="fixed inset-0 z-50 overflow-y-auto hidden">
+        <button id="close-modal" class="fixed top-10 right-[5vw] z-[60] text-white flex items-center gap-4 group">
+            <span class="text-[10px] uppercase tracking-[0.3em] opacity-0 group-hover:opacity-100 transition-all">关闭项目 (Close)</span>
+            <div class="relative w-10 h-10 flex items-center justify-center border border-white/10 rounded-full">
+                <div class="absolute w-4 h-[1px] bg-white rotate-45"></div>
+                <div class="absolute w-4 h-[1px] bg-white -rotate-45"></div>
+            </div>
+        </button>
+        <div id="modal-content"></div>
+    </div>
+
+    <script>
+        /**
+         * 【小白修改指南】
+         * 1. 替换图片：修改下方 projectsData 数组里的文件名。
+         * - cover: 首页显示的大图
+         * - detailImages: 点击进去后看到的细节图列表（可以放多张）
+         * 2. 修改文字：修改 title, subtitle, description 等内容。
+         */
+        const projectsData = [
+            {
+                id: 'p1',
+                title: '机械重构 / MECHANICAL',
+                subtitle: '朴速',
+                category: 'INDUSTRIAL',
+                year: '2024',
+                cover: '1.jpg', 
+                description: '本项目致力于探索工业构件在极致光影下的几何张力。通过对冷峻金属材质的刻画，呈现一种超越功能本身的雕塑感，让原本冰冷的机械焕发出艺术生命力。',
+                detailImages: ['0 (1).jpg', '0 (2).jpg', '0 (3).jpg']
+            },
+            {
+                id: 'p2',
+                title: '光影流变 / FLUIDITY',
+                subtitle: '动态介质的视觉捕捉',
+                category: 'MOTION',
+                year: '2024',
+                cover: '2.jpg', 
+                description: '捕捉流体在瞬间凝聚的形态，模拟自然界中不可捉摸的动态之美。通过数字手段将流变的过程固化为视觉永恒。',
+                detailImages: ['0 (1).jpg', '0 (4).jpg']
+            },
+            {
+                id: 'p3',
+                title: '数字禅意 / ZEN DIGITAL',
+                subtitle: '极简主义的空间哲学',
+                category: 'CONCEPT',
+                year: '2023',
+                cover: '3.jpg',
+                description: '在虚无中构建存在。利用大面积的负空间与微弱的光源，引导观者进入一种沉静的冥想状态，探讨技术与心灵的共鸣。',
+                detailImages: ['0 (4).jpg', '0.jpg']
+            },
+            {
+                id: 'p4',
+                title: '视觉节点 / NODES',
+                subtitle: '信息时代的逻辑生长',
+                category: 'BRANDING',
+                year: '2024',
+                cover: '4.jpg',
+                description: '以节点为中心，向外辐射生长的视觉系统。象征着在互联的世界中，每一个微小的个体都是构建宏大叙事的关键力量。',
+                detailImages: ['图片节点 7 (2).jpg']
+            }
+        ];
+
+        const gridContainer = document.getElementById('works');
+        const modal = document.getElementById('project-modal');
+        const modalContent = document.getElementById('modal-content');
+        const closeBtn = document.getElementById('close-modal');
+        const apiKey = ""; // 这里可以留空
+
+        // 图片加载失败的处理
+        function handleImgError(img, title) {
+            img.style.display = 'none';
+            const parent = img.parentElement;
+            parent.classList.add('flex', 'items-center', 'justify-center', 'text-white/20', 'text-4xl', 'serif', 'italic', 'img-placeholder');
+            parent.innerHTML = `<span>${title}</span>`;
+        }
+
+        // 初始化首页画廊
+        function initGallery() {
+            gridContainer.innerHTML = projectsData.map(p => `
+                <section class="work-item group" onclick="openProject('${p.id}')">
+                    <div class="img-container">
+                        <img src="${p.cover}" alt="${p.title}" 
+                             onerror="handleImgError(this, '${p.title}')">
+                    </div>
+                    <div class="work-info-overlay">
+                        <p class="text-[var(--accent-gold)] text-[11px] tracking-[0.5em] mb-4 font-bold uppercase italic">Category: ${p.category}</p>
+                        <h2 class="text-6xl md:text-8xl font-light mb-3 serif tracking-tighter">${p.title}</h2>
+                        <p class="text-white/40 text-sm tracking-[0.2em] uppercase italic font-light">${p.subtitle}</p>
+                    </div>
+                </section>
+            `).join('');
+        }
+
+        // 打开详情页
+        function openProject(id) {
+            const p = projectsData.find(item => item.id === id);
+            if (!p) return;
+
+            const detailImgsHtml = p.detailImages.map(img => `
+                <div class="mb-24 bg-[#0a0a0a]">
+                    <img src="${img}" class="w-full h-auto object-cover" 
+                         onerror="handleImgError(this, '细节图展示')">
+                </div>
+            `).join('');
+
+            modalContent.innerHTML = `
+                <div class="relative w-full h-[90vh]">
+                    <img src="${p.cover}" class="w-full h-full object-cover" onerror="handleImgError(this, '${p.title}')">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+                    <div class="absolute bottom-20 left-[5vw]">
+                         <p class="text-[var(--accent-gold)] text-xs tracking-[0.5em] mb-6 uppercase font-bold">${p.category} — ${p.year}</p>
+                         <h2 class="text-6xl md:text-9xl serif italic tracking-tighter">${p.title}</h2>
+                    </div>
+                </div>
+                <div class="max-w-7xl mx-auto px-6 py-40">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-24 mb-60">
+                        <div class="lg:col-span-7">
+                            <h3 class="text-3xl mb-12 text-white font-light leading-relaxed serif">${p.subtitle}</h3>
+                            <p class="text-gray-500 leading-loose text-xl font-light">${p.description}</p>
+                        </div>
+                        <div class="lg:col-span-5">
+                            <div class="ai-box">
+                                <div class="flex justify-between items-center mb-8">
+                                    <span class="text-[10px] font-bold tracking-[0.4em] text-white/40 uppercase">✨ AI 艺术分析</span>
+                                    <div class="w-1.5 h-1.5 rounded-full bg-[var(--accent-gold)] animate-pulse"></div>
+                                </div>
+                                <div id="ai-text" class="text-base text-gray-400 italic font-serif leading-relaxed mb-10">
+                                    点击下方按钮，由 Gemini AI 生成一段关于本作品的高级感悟。
+                                </div>
+                                <button onclick="askGemini('${p.id}', this)" class="w-full border border-white/10 py-5 text-[10px] tracking-[0.4em] hover:bg-white hover:text-black transition-all uppercase font-bold text-white hover:text-black">生成深度解读</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="detail-gallery">${detailImgsHtml}</div>
+                </div>
+            `;
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.add('active');
+                document.body.classList.add('modal-open');
+            }, 50);
+        }
+
+        // 关闭详情页
+        closeBtn.onclick = () => {
+            modal.classList.remove('active');
+            document.body.classList.remove('modal-open');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modalContent.innerHTML = '';
+            }, 700);
+        };
+
+        // AI 接口调用
+        async function askGemini(id, btn) {
+            const p = projectsData.find(i => i.id === id);
+            const box = document.getElementById('ai-text');
+            btn.disabled = true;
+            btn.innerText = "正在感悟艺术...";
+            
+            const prompt = `你是一个顶级艺术策展人。请对项目'${p.title}'写一段120字左右的深度艺术解读。`;
+            
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                const data = await response.json();
+                box.innerHTML = `“ ${data.candidates[0].content.parts[0].text} ”`;
+            } catch (e) {
+                box.innerText = "暂时无法连接 AI。";
+            } finally {
+                btn.innerText = "重新生成";
+                btn.disabled = false;
+            }
+        }
+
+        initGallery();
+    </script>
+</body>
+</html>
